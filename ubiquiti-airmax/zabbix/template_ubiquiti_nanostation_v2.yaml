@@ -7,14 +7,12 @@ zabbix_export:
     - uuid: c7fc5d65aace462995ea8476551388ba
       template: 'Ubiquiti Nanostation V2'
       name: 'Ubiquiti Nanostation V2'
-      description: Nanostation
+      description: 'Nanostation, la macro {$UBNT_INDEX}, es para identificar que modelo, esto para unas métricas en especifico que cambian el OID según modelo'
       vendor:
         name: jesleiman
         version: 1.0-1
       templates:
-        - name: 'Generic by SNMP'
         - name: 'Ubiquiti Airmax 5.6'
-        - name: 'Ubiquiti GEO'
       groups:
         - name: Templates/Ubiquiti
       items:
@@ -149,6 +147,10 @@ zabbix_export:
                     host: 'Ubiquiti Nanostation V2'
                     key: 'net.if.out[ifHCOutOctets.{#SNMPINDEX}]'
       macros:
+        - macro: '{$SIGNAL.OK}'
+          value: '-72'
+        - macro: '{$SIGNAL.WARN}'
+          value: '-75'
         - macro: '{$UBNT_INDEX}'
           value: '8'
           description: '"5" NanoStation M365, "7" Nano 5 AC Loco y "8" Nano 5 AC'
@@ -169,12 +171,13 @@ zabbix_export:
               newvalue: down
   triggers:
     - uuid: 5c54857fe81d41368148614d47a980b9
-      expression: 'avg(/Ubiquiti Nanostation V2/ubntWlStatSignal.1,5m)<-75'
+      expression: 'avg(/Ubiquiti Nanostation V2/ubntWlStatSignal.1,5m)<{$SIGNAL.WARN}'
       recovery_mode: RECOVERY_EXPRESSION
-      recovery_expression: 'avg(/Ubiquiti Nanostation V2/ubntWlStatSignal.1,5m)>-72'
+      recovery_expression: 'avg(/Ubiquiti Nanostation V2/ubntWlStatSignal.1,5m)>{$SIGNAL.OK}'
       name: 'Wireless signal is degraded ({ITEM.LASTVALUE})'
       opdata: 'Signal: {ITEM.LASTVALUE1}'
       priority: WARNING
+      manual_close: 'YES'
       dependencies:
         - name: 'No disponible mediante ping ICMP'
           expression: 'max(/Ubiquiti Nanostation V2/icmpping,#5)=0'
