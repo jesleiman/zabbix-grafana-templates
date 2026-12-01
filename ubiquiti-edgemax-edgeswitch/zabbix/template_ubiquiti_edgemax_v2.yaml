@@ -17,7 +17,7 @@ zabbix_export:
         ER-X, ER-4, ER-5 ( + poe), ER-6 ( + poe), ER-12P, ER-Pro
       vendor:
         name: jesleiman
-        version: 1.0-1        
+        version: 1.0-1
       templates:
         - name: 'Generic by SNMP'
       groups:
@@ -140,6 +140,18 @@ zabbix_export:
               tags:
                 - tag: scope
                   value: performance
+        - uuid: c1fe1e0357404b1682e7e38a52ac3992
+          name: 'SNMP Device Description Walk'
+          type: SNMP_AGENT
+          snmp_oid: 'walk[1.3.6.1.2.1.25.3.2.1.3]'
+          key: snmp.hrDeviceDescr.walk
+          delay: 1d
+          history: '0'
+          value_type: TEXT
+          trends: '0'
+          tags:
+            - tag: component
+              value: system
         - uuid: 84ca994c46c745c188b66049cd7876b2
           name: 'CPU utilization (5 min)'
           type: CALCULATED
@@ -161,6 +173,9 @@ zabbix_export:
           value_type: TEXT
           trends: '0'
           description: 'Base item for enumerated hardware resources.'
+          tags:
+            - tag: component
+              value: cpu
         - uuid: f3398c0a648a42c0953a708a8a2138e6
           name: 'Firmware Version'
           type: SNMP_AGENT
@@ -181,6 +196,49 @@ zabbix_export:
           tags:
             - tag: component
               value: system
+        - uuid: 48f421e2571446d6bf70ca33accc57d9
+          name: 'Hardware Model'
+          type: DEPENDENT
+          key: system.hw.model
+          delay: '0'
+          value_type: CHAR
+          trends: '0'
+          inventory_link: MODEL
+          preprocessing:
+            - type: JAVASCRIPT
+              parameters:
+                - |
+                  var hasSwitch = value.indexOf('switch0') !== -1;
+                  
+                  // 1. Modelos CON chip de switch (switch0)
+                  if (hasSwitch) {
+                      if (value.indexOf('eth11') !== -1) return 'EdgeRouter 12 / 12P';
+                      if (value.indexOf('eth9') !== -1)  return 'EdgeRouter 10X';
+                      if (value.indexOf('eth5') !== -1)  return 'EdgeRouter X SFP / EP-R6';
+                      if (value.indexOf('eth4') !== -1) {
+                          // Diferenciar ER-X (4 hilos CPU, sin texto Cavium) vs ERPoe-5 (2 núcleos Cavium)
+                          if (value.indexOf('Cavium') !== -1 || value.indexOf('196610') === -1) {
+                              return 'EdgeRouter PoE (ERPoe-5)';
+                          }
+                          return 'EdgeRouter X';
+                      }
+                  }
+                  
+                  // 2. Modelos SIN chip de switch (enrutamiento puro)
+                  if (!hasSwitch) {
+                      if (value.indexOf('eth8') !== -1) return 'EdgeRouter Infinity (ER-8-XG)';
+                      if (value.indexOf('eth7') !== -1) return 'EdgeRouter / ERPro-8';
+                      if (value.indexOf('eth5') !== -1) return 'EdgeRouter 6P';
+                      if (value.indexOf('eth3') !== -1) return 'EdgeRouter 4';
+                      if (value.indexOf('eth2') !== -1) return 'EdgeRouter Lite (ERLite-3)';
+                  }
+                  
+                  return 'Ubiquiti EdgeRouter (Desconocido)';
+          master_item:
+            key: snmp.hrDeviceDescr.walk
+          tags:
+            - tag: component
+              value: system
       discovery_rules:
         - uuid: be1135f460a74849ababed15f93ccceb
           name: 'CPU discovery (dependent)'
@@ -196,6 +254,9 @@ zabbix_export:
               delay: 5m
               history: 7d
               units: '%'
+              tags:
+                - tag: component
+                  value: cpu
           master_item:
             key: system.hr.devices.walk
           preprocessing:
@@ -238,6 +299,12 @@ zabbix_export:
           snmp_oid: 'discovery[{#IFOPERSTATUS},1.3.6.1.2.1.2.2.1.8,{#IFNAME},1.3.6.1.2.1.31.1.1.1.1]'
           key: NetworkInterface
           delay: 1d
+          filter:
+            evaltype: AND
+            conditions:
+              - macro: '{#IFNAME}'
+                value: '^(eth[0-9]+(\.[0-9]+)?|switch0(\.[0-9]+)?|br[0-9]+|bond[0-9]+|pppoe[0-9]+|wg[0-9]+)$'
+                formulaid: A
           lifetime: 30d
           enabled_lifetime_type: DISABLE_NEVER
           item_prototypes:
